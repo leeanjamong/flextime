@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="퇴근계산기">
+<title>유연근무제 퇴근시간 계산기</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:#16181f;font-family:'맑은 고딕',sans-serif;color:#e8eaf0}
+:root{
+  --bg:#16181f;--bg2:#1e2130;--bg3:#252839;
+  --accent:#4b7cf3;--text:#e8eaf0;--text2:#8b90a8;--text3:#555a72;
+  --ok-bg:#1a3a28;--ok-fg:#4ade80;--ng-bg:#3a1a1a;--ng-fg:#f87171;
+  --warn:#fbbf24;--border:#2e3247;
+  --trip:#2a1f3d;--trip-fg:#a78bfa;--trip-border:#6d4fc2
+}
+.wrap{min-height:100vh;padding:0 0 40px}
+.hdr{background:var(--accent);padding:14px 16px;text-align:center;color:#fff;font-size:16px;font-weight:700;letter-spacing:.5px;padding-top:calc(env(safe-area-inset-top,0px) + 14px)}
+.ver{font-size:10px;opacity:.75;margin-left:6px;font-weight:400}
+.body{padding:14px 16px}
+.col-hdr{display:grid;grid-template-columns:28px 1fr 1fr 64px 40px 56px;gap:3px;padding:0 2px 8px;border-bottom:1px solid var(--border);margin-bottom:8px}
+.col-hdr span{font-size:10px;color:var(--text3);text-align:center}
+.day-row{display:grid;grid-template-columns:28px 1fr 1fr 64px 40px 56px;gap:3px;align-items:center;padding:5px 2px;border-radius:8px;transition:background .2s}
+.day-row.target-day{background:var(--bg2);border:1px solid var(--border);padding:8px 6px;margin:2px -4px}
+.day-row.trip-day{opacity:.55}
+.day-lbl{font-size:14px;font-weight:700;color:var(--text);text-align:center}
+.day-lbl.target{color:var(--accent)}
+.hm-wrap{display:flex;align-items:center;gap:1px;background:var(--bg2);border-radius:8px;border:1px solid var(--border);padding:7px 3px;transition:border-color .15s}
+.hm-wrap.ro{background:var(--bg3)}
+.hm-wrap.trip-input{background:var(--trip);border-color:var(--trip-border)}
+.hm-wrap input{background:transparent;border:none;outline:none;color:var(--text);font-size:13px;font-family:inherit;text-align:center;width:26px;padding:0}
+.hm-wrap.ro input{color:var(--text2)}
+.hm-wrap.trip-input input{color:var(--trip-fg)}
+.hm-sep{font-size:12px;color:var(--text3)}
+.dur-lbl{font-size:11px;color:var(--text2);text-align:center}
+.core-lbl{font-size:10px;text-align:center;border-radius:5px;padding:4px 2px;font-weight:700}
+.core-ok{background:var(--ok-bg);color:var(--ok-fg)}
+.core-ng{background:var(--ng-bg);color:var(--ng-fg)}
+.core-nd{background:var(--bg3);color:var(--text3)}
+.trip-lbl{background:var(--trip);color:var(--trip-fg);border:1px solid var(--trip-border)}
+.btn-trip{font-size:10px;font-family:inherit;border-radius:6px;padding:5px 2px;cursor:pointer;border:1px solid var(--border);background:var(--bg3);color:var(--text3);width:100%;font-weight:600;transition:all .15s;text-align:center}
+.btn-trip:active{opacity:.6}
+.btn-trip.on{background:var(--trip);color:var(--trip-fg);border-color:var(--trip-border)}
+.card{background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:14px 16px;margin-top:14px}
+.card-row{display:flex;justify-content:space-between;align-items:center;padding:5px 0}
+.card-lbl{font-size:13px;color:var(--text2)}
+.card-val{font-size:14px;color:var(--text);font-weight:500}
+.card-val.big{font-size:22px;color:var(--accent);font-weight:700}
+.card-val.ok{color:var(--ok-fg)}
+.card-val.ng{color:var(--ng-fg)}
+hr.div{border:none;border-top:1px solid var(--border);margin:8px 0}
+.warn{font-size:11px;color:var(--warn);margin-top:10px;min-height:16px}
+.save-status{font-size:11px;color:var(--text3);text-align:right;margin-top:4px;min-height:16px}
+.btn-reset{width:100%;margin-top:12px;background:var(--bg3);color:var(--text2);border:1px solid var(--border);border-radius:10px;padding:13px;font-size:14px;font-family:inherit;cursor:pointer}
+.btn-reset:active{opacity:.6}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hdr">유연근무제  퇴근시간 계산기<span class="ver">v2.0</span></div>
+  <div class="body">
+    <div>
+      <div class="col-hdr">
+        <span>요일</span><span>출근</span><span>퇴근</span><span>근무</span><span>코어</span><span>출장/휴가</span>
+      </div>
+      <div id="rows"></div>
+    </div>
+    <div class="card">
+      <div class="card-row"><span class="card-lbl" id="lbl-accum">월~목 근무 합계</span><span class="card-val" id="v-total">—</span></div>
+      <div class="card-row"><span class="card-lbl" id="lbl-need">목표 필요 근무시간</span><span class="card-val" id="v-need">—</span></div>
+      <div class="card-row"><span class="card-lbl">코어타임</span><span class="card-val" id="v-core">—</span></div>
+      <hr class="div">
+      <div class="card-row"><span class="card-lbl" id="lbl-leave">금요일 퇴근 가능 시각</span><span class="card-val big" id="v-leave">—</span></div>
+    </div>
+    <div class="warn" id="warn"></div>
+    <div class="save-status" id="save-status"></div>
+    <button class="btn-reset" onclick="resetAll()">초기화</button>
+  </div>
+</div>
+<script>
+const DAYS=['월','화','수','목','금'];
+const CORE_E=[16*60,16*60,16*60,16*60,13*60];
+const CORE_S=10*60,LUNCH=60,TARGET=40*60;
+const TRIP_S=9*60,TRIP_E=18*60;
+
+let sVars=[],eVars=[],tripFlags=[false,false,false,false,false];
+let tripBtns=[],rowEls=[];
+
+function toMin(h,m){h=parseInt(h);m=parseInt(m);if(isNaN(h)||isNaN(m))return null;if(h<0||h>23||m<0||m>59)return null;return h*60+m;}
+function fmtHM(t){return[String(Math.floor(t/60)).padStart(2,'0'),String(t%60).padStart(2,'0')];}
+function fmtDur(m){const h=Math.floor(m/60),mn=m%60;return mn?`${h}시간 ${mn}분`:`${h}시간`;}
+
+// 마지막 근무 요일 탐색 (출장/휴가 아닌 마지막 요일)
+function getTargetDay(){
+  for(let i=4;i>=0;i--){if(!tripFlags[i])return i;}
+  return 4; // 전부 출장이면 금요일 유지
+}
+
+function makeHM(container,val,ro,cb){
+  const wrap=document.createElement('div');
+  wrap.className='hm-wrap'+(ro?' ro':'');
+  const ih=document.createElement('input');ih.type='tel';ih.maxLength=2;ih.placeholder='09';
+  const sep=document.createElement('span');sep.className='hm-sep';sep.textContent=':';
+  const im=document.createElement('input');im.type='tel';im.maxLength=2;im.placeholder='00';
+  if(ro){ih.readOnly=true;im.readOnly=true;}
+  if(val!=null){const[h,m]=fmtHM(val);ih.value=h;im.value=m;}
+  wrap.append(ih,sep,im);
+  container.appendChild(wrap);
+  if(!ro){
+    [ih,im].forEach(inp=>{
+      inp.addEventListener('input',()=>{inp.value=inp.value.replace(/\D/g,'').slice(0,2);cb();});
+      inp.addEventListener('focus',()=>inp.select());
+    });
+    ih.addEventListener('input',()=>{if(ih.value.length===2)im.focus();});
+  }
+  return{
+    getMin:()=>toMin(ih.value,im.value),
+    setVal:(t)=>{if(t==null){ih.value='';im.value='';}else{const[h,m]=fmtHM(t);ih.value=h;im.value=m;}},
+    getH:()=>ih.value,getM:()=>im.value,
+    setHM:(h,m)=>{ih.value=h;im.value=m;},
+    highlight:(on)=>{wrap.style.borderColor=on?'var(--accent)':'var(--border)';},
+    setTrip:(on)=>{
+      if(on){wrap.classList.add('trip-input');ih.readOnly=true;im.readOnly=true;}
+      else{wrap.classList.remove('trip-input');ih.readOnly=false;im.readOnly=false;}
+    },
+    wrap
+  };
+}
+
+function buildRows(){
+  const cont=document.getElementById('rows');
+  for(let i=0;i<5;i++){
+    const row=document.createElement('div');row.className='day-row';
+    rowEls.push(row);
+
+    // 요일
+    const lbl=document.createElement('div');lbl.className='day-lbl';lbl.textContent=DAYS[i];row.appendChild(lbl);
+
+    // 출근
+    const sc=document.createElement('div');
+    const sv=makeHM(sc,9*60,false,calc);sVars.push(sv);row.appendChild(sc);
+
+    // 퇴근 (마지막 근무일은 readonly로 나중에 업데이트)
+    const ec=document.createElement('div');
+    const ev=makeHM(ec,18*60,false,calc);eVars.push(ev);row.appendChild(ec);
+
+    // 근무시간
+    const dl=document.createElement('div');dl.className='dur-lbl';dl.textContent='—';row.appendChild(dl);
+
+    // 코어
+    const cl=document.createElement('div');cl.className='core-lbl core-nd';cl.textContent='—';row.appendChild(cl);
+
+    // 출장/휴가 버튼
+    const bc=document.createElement('div');
+    const btn=document.createElement('button');
+    btn.className='btn-trip';btn.textContent='출장/휴가';
+    btn.addEventListener('click',()=>toggleTrip(i));
+    tripBtns.push(btn);bc.appendChild(btn);row.appendChild(bc);
+
+    cont.appendChild(row);
+  }
+}
+
+function toggleTrip(i){
+  tripFlags[i]=!tripFlags[i];
+  applyTripState(i);
+  calc();
+}
+
+function applyTripState(i){
+  const on=tripFlags[i];
+  tripBtns[i].className='btn-trip'+(on?' on':'');
+  if(on){
+    sVars[i].setVal(TRIP_S);sVars[i].setTrip(true);
+    eVars[i].setVal(TRIP_E);eVars[i].setTrip(true);
+  } else {
+    sVars[i].setTrip(false);
+    eVars[i].setTrip(false);
+    // 퇴근 칸 readonly 상태 정리는 calc에서 target day 기준으로 처리
+  }
+}
+
+function getRowDurCore(i){return{dur:rowEls[i].children[3],core:rowEls[i].children[4]};}
+
+function calc(){
+  const target=getTargetDay();
+
+  // 모든 요일 퇴근칸 입력가능으로 초기화 (trip/target 아닌 것들)
+  for(let i=0;i<5;i++){
+    const isTarget=i===target;
+    const isTrip=tripFlags[i];
+    const lbl=rowEls[i].children[0];
+
+    // target day 스타일
+    rowEls[i].className='day-row'+(isTarget?' target-day':'')+(isTrip&&!isTarget?' trip-day':'');
+    lbl.className='day-lbl'+(isTarget?' target':'');
+
+    // 퇴근칸 readonly: target day만 readonly
+    if(!isTrip){
+      if(isTarget){
+        eVars[i].wrap.classList.add('ro');
+        eVars[i].wrap.querySelector('input').readOnly=true;
+        eVars[i].wrap.querySelectorAll('input').forEach(inp=>inp.readOnly=true);
+      } else {
+        eVars[i].wrap.classList.remove('ro');
+        eVars[i].wrap.classList.remove('trip-input');
+        eVars[i].wrap.querySelectorAll('input').forEach(inp=>inp.readOnly=false);
+      }
+    }
+  }
+
+  let total=0,warns=[],coreNg=[];
+
+  for(let i=0;i<5;i++){
+    if(i===target) continue; // target day는 나중에 계산
+    const s=sVars[i].getMin(),e=eVars[i].getMin();
+    const{dur,core}=getRowDurCore(i);
+    if(s==null||e==null){dur.textContent='—';dur.style.color='var(--text2)';core.className='core-lbl core-nd';core.textContent='—';continue;}
+    if(e<=s){dur.textContent='오류';dur.style.color='var(--ng-fg)';core.className='core-lbl core-nd';core.textContent='—';warns.push(DAYS[i]+'요일 퇴근≤출근');continue;}
+    const wm=Math.max(0,e-s-LUNCH);
+    if(wm>11*60)warns.push(DAYS[i]+'요일 11시간 초과');
+    total+=wm;
+    dur.textContent=fmtDur(wm);dur.style.color=tripFlags[i]?'var(--trip-fg)':'var(--text)';
+    if(s<=CORE_S&&e>=CORE_E[i]){core.className='core-lbl core-ok'+(tripFlags[i]?' trip-lbl':'');core.textContent='OK';}
+    else{core.className='core-lbl core-ng';core.textContent='미준수';if(!tripFlags[i])coreNg.push(DAYS[i]);}
+  }
+
+  // 카드 라벨 업데이트
+  const prevDays=DAYS.slice(0,target);
+  document.getElementById('lbl-accum').textContent=(prevDays.length?prevDays.join('~')+' 근무 합계':'누적 근무 합계');
+  document.getElementById('lbl-leave').textContent=DAYS[target]+'요일 퇴근 가능 시각';
+
+  document.getElementById('v-total').textContent=fmtDur(total);
+  const need=Math.max(0,TARGET-total);
+  const vNeed=document.getElementById('v-need');
+  vNeed.textContent=need>0?fmtDur(need):'충족';vNeed.className='card-val'+(need===0?' ok':'');
+
+  const vCore=document.getElementById('v-core');
+  if(coreNg.length){vCore.textContent=coreNg.join('·')+' 미준수';vCore.className='card-val ng';}
+  else{vCore.textContent='전일 준수';vCore.className='card-val ok';}
+
+  // target day 퇴근 계산
+  const tS=sVars[target].getMin();
+  const{dur:dT,core:cT}=getRowDurCore(target);
+  const vLeave=document.getElementById('v-leave');
+
+  if(need===0){
+    vLeave.textContent='언제든 퇴근 가능';vLeave.className='card-val big ok';
+    eVars[target].setVal(null);eVars[target].highlight(false);
+    dT.textContent='—';cT.className='core-lbl core-nd';cT.textContent='—';
+  } else if(tS!=null){
+    const lv=tS+need+LUNCH;
+    eVars[target].setVal(lv);eVars[target].highlight(true);
+    const[h,m]=fmtHM(lv);
+    vLeave.textContent=`${h}시 ${m}분`;vLeave.className='card-val big';
+    dT.textContent=fmtDur(need);dT.style.color='var(--text)';
+    if(tS<=CORE_S&&lv>=CORE_E[target]){cT.className='core-lbl core-ok';cT.textContent='OK';}
+    else{cT.className='core-lbl core-ng';cT.textContent='미준수';}
+  } else {
+    vLeave.textContent='—';vLeave.className='card-val big';
+    eVars[target].setVal(null);eVars[target].highlight(false);
+    dT.textContent='—';cT.className='core-lbl core-nd';cT.textContent='—';
+  }
+
+  document.getElementById('warn').textContent=warns.length?'⚠ '+warns.join('  /  '):'';
+  saveData();
+}
+
+function saveData(){
+  const entries=[];
+  for(let i=0;i<5;i++)entries.push({sh:sVars[i].getH(),sm:sVars[i].getM(),eh:eVars[i].getH(),em:eVars[i].getM(),trip:tripFlags[i]});
+  const now=new Date();
+  const ts=`${String(now.getMonth()+1).padStart(2,'0')}/${String(now.getDate()).padStart(2,'0')} ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+  try{localStorage.setItem('flextime_data_v2',JSON.stringify({entries,ts}));}catch(e){}
+  document.getElementById('save-status').textContent=`💾 자동저장됨  ${ts}`;
+}
+
+function loadData(){
+  try{
+    const raw=localStorage.getItem('flextime_data_v2');
+    if(!raw)return false;
+    const d=JSON.parse(raw);
+    d.entries.forEach((e,i)=>{
+      tripFlags[i]=e.trip||false;
+      if(e.sh||e.sm)sVars[i].setHM(e.sh,e.sm);else sVars[i].setVal(9*60);
+      if(e.eh||e.em)eVars[i].setHM(e.eh,e.em);else eVars[i].setVal(18*60);
+      if(tripFlags[i]){applyTripState(i);}
+    });
+    if(d.ts)document.getElementById('save-status').textContent=`💾 자동저장됨  ${d.ts}`;
+    return true;
+  }catch(e){return false;}
+}
+
+function resetAll(){
+  if(!confirm('초기화하시겠습니까?'))return;
+  tripFlags=[false,false,false,false,false];
+  for(let i=0;i<5;i++){
+    sVars[i].setVal(9*60);eVars[i].setVal(18*60);
+    sVars[i].setTrip(false);eVars[i].setTrip(false);
+    tripBtns[i].className='btn-trip';
+  }
+  try{localStorage.removeItem('flextime_data_v2');}catch(e){}
+  document.getElementById('save-status').textContent='';
+  calc();
+}
+
+buildRows();
+if(!loadData()){for(let i=0;i<5;i++){sVars[i].setVal(9*60);eVars[i].setVal(18*60);}}
+calc();
+</script>
+</body>
+</html>
